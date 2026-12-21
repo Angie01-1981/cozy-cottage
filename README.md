@@ -3,7 +3,8 @@
 A cozy virtual Christmas cottage you explore with sound. Made by Angie01-1981.
 
 ## How to play
-Open https://YOURUSERNAME.github.io/cozy-cottage/cottage.html
+Open https://angie01-1981.github.io/cozy-cottage/Cozy%20Christmas%20Cottage.html
+
 Wear headphones, then tap "Enter the cottage" to start the sound. It works with VoiceOver on iPhone, and on phones, tablets and computers.
 
 ## Controls
