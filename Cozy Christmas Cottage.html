@@ -34,7 +34,7 @@ small{opacity:.8}
 <script>
 const $=s=>document.querySelector(s);
 const say=t=>{$('#say').textContent=t};
-let AC,master,send,noiseBuf,musicOn=true;
+let AC,master,send,noiseBuf,musicOn=true;let JU=0,SH=[],HO=[],si=0;
 const P={x:0,z:3,a:0};
 const ROOM={x0:-4.5,x1:4.5,z0:-4.5,z1:4.5};
 const O=[
@@ -52,22 +52,26 @@ const day=()=>Math.floor((Date.now()-new Date().getTimezoneOffset()*60000)/864e5
 let first=day(),opened=[];
 try{const f=localStorage.getItem('cc_first');if(f)first=+f;else localStorage.setItem('cc_first',first);opened=JSON.parse(localStorage.getItem('cc_open')||'[]')}catch(e){}
 const saveO=()=>{try{localStorage.setItem('cc_open',JSON.stringify(opened))}catch(e){}};
+try{SH=JSON.parse(localStorage.getItem('cc_shelf')||'[]');HO=JSON.parse(localStorage.getItem('cc_ho')||'[]')}catch(e){}
+const saveH=()=>{try{localStorage.setItem('cc_shelf',JSON.stringify(SH));localStorage.setItem('cc_ho',JSON.stringify(HO))}catch(e){}};
 const pending=()=>{const r=[];for(let d=Math.max(first,day()-9);d<=day();d++)if(!opened.includes(d))r.push(d);return r};
 let gifts=[];
-function layoutGifts(){gifts=pending().map((d,i)=>({day:d,x:2.2+(i%4)*.5+.2*Math.sin(d),z:-2.3+Math.floor(i/4)*.5+.1*Math.cos(d),name:GIFTS[d%GIFTS.length]}))}
+const PRE=location.hash==='#preview';
+function hourlyList(){const n=new Date(),r=[];if(PRE||(n.getMonth()===11&&n.getDate()===24))for(let h=8;h<=(PRE?23:Math.min(23,n.getHours()));h++)if(!HO.includes(h))r.push(h);return r}
+function layoutGifts(){gifts=pending().map((d,i)=>({day:d,x:2.2+(i%4)*.5+.2*Math.sin(d),z:-2.3+Math.floor(i/4)*.5+.1*Math.cos(d),name:GIFTS[d%GIFTS.length]}));hourlyList().forEach(h=>{const i=gifts.length;gifts.push({h,item:(h*7)%17,x:2.2+(i%4)*.5,z:-2.3+Math.floor(i/4)*.5,name:'special hourly gift'})})}
 
 // ---------- audio ----------
 function setPos(p,x,z){if(p.setPosition)p.setPosition(x,0,z);else{p.positionX.value=x;p.positionY.value=0;p.positionZ.value=z}}
 function mkPanner(x,z){const p=AC.createPanner();p.panningModel='HRTF';p.distanceModel='inverse';p.refDistance=1;p.rolloffFactor=1.3;setPos(p,x,z);p.connect(master);p.connect(send);return p}
 function noise(){const s=AC.createBufferSource();s.buffer=noiseBuf;s.loop=true;s.start();return s}
 function tone(f,t,dur,vol,dest,type='sine'){const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(dest);o.start(t);o.stop(t+dur+.05)}
-let pFire,pTree,pBox,pW1,pW2,pDoor,pClock,WS=[],WO=[false,false];
+let pFire,pTree,pBox,pW1,pW2,pDoor,pClock,pShelf,WS=[],WO=[false,false];
 function initAudio(){
 AC=new (window.AudioContext||window.webkitAudioContext)();
 master=AC.createGain();master.gain.value=.8;master.connect(AC.destination);
 send=AC.createGain();const cvr=AC.createConvolver(),len=Math.floor(2.6*AC.sampleRate),ir=AC.createBuffer(2,len,AC.sampleRate);for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3)}cvr.buffer=ir;const rlp=AC.createBiquadFilter();rlp.type='lowpass';rlp.frequency.value=4000;const wet=AC.createGain();wet.gain.value=.18;send.connect(cvr);cvr.connect(rlp);rlp.connect(wet);wet.connect(master);
 noiseBuf=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
-pFire=mkPanner(0,-4);pTree=mkPanner(3.2,-3.2);pBox=mkPanner(-3.2,-3.5);pW1=mkPanner(-4.8,-.5);pW2=mkPanner(4.8,.8);pDoor=mkPanner(0,5);pClock=mkPanner(-3.2,4.4);pClock.refDistance=2;pClock.rolloffFactor=.5;
+pFire=mkPanner(0,-4);pTree=mkPanner(3.2,-3.2);pBox=mkPanner(-3.2,-3.5);pW1=mkPanner(-4.8,-.5);pW2=mkPanner(4.8,.8);pDoor=mkPanner(0,5);pClock=mkPanner(-3.2,4.4);pShelf=mkPanner(-1.8,-4.1);pClock.refDistance=2;pClock.rolloffFactor=.5;
 // fire bed
 const fb=noise(),ff=AC.createBiquadFilter();ff.type='lowpass';ff.frequency.value=500;const fg=AC.createGain();fg.gain.value=.12;fb.connect(ff);ff.connect(fg);fg.connect(pFire);
 // wind
@@ -78,7 +82,7 @@ function burst(dest,vol,hp=1800,dur=.03){const s=AC.createBufferSource();s.buffe
 function crackle(){burst(pFire,.05+Math.random()*.18,1200,.01+Math.random()*.05);setTimeout(crackle,60+Math.random()*(Math.random()<.2?900:350))}
 const PENT=[523.25,587.33,659.25,783.99,880,1046.5];
 function sparkle(){if(AC.state==='running'){const t=AC.currentTime;tone(PENT[Math.random()*6|0]*2,t,1.6,.05,pTree)}setTimeout(sparkle,5000+Math.random()*7000)}
-function giftTwinkle(){if(AC.state==='running')gifts.forEach((g,i)=>{const p=mkPanner(g.x,g.z);tone(1318.5+i*40,AC.currentTime+i*.25,.9,.06,p);setTimeout(()=>p.disconnect(),2500)});setTimeout(giftTwinkle,4500)}
+function giftTwinkle(){if(AC.state==='running')gifts.slice(0,8).forEach((g,i)=>{const p=mkPanner(g.x,g.z);tone(1318.5+i*40,AC.currentTime+i*.25,.9,.06,p);setTimeout(()=>p.disconnect(),2500)});setTimeout(giftTwinkle,4500)}
 function music(){if(musicOn&&AC.state==='running'){const t=AC.currentTime,n=PENT[Math.random()*6|0]/ (Math.random()<.4?2:1);tone(n,t,2.4,.09,pBox,'triangle');tone(n*2,t,1.2,.03,pBox)}setTimeout(music,900+Math.random()*1400)}
 let R=null;let tk=0,lastCh='';
 function timeText(){const n=new Date();return 'It is '+n.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+' on '+n.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric',year:'numeric'})+'.'}
@@ -106,15 +110,41 @@ LM.forEach(l=>{if(e>=l.a&&e<=l.b){if(!l.p){l.p=rpan(l.x,l.z);l.n=e;l.k=0}setPos(
 while(R.nar.length&&R.nar[0][0]<=e)say(R.nar.shift()[1]);
 if(e>=73)endRide(false)}
 function endRide(early){const t=AC.currentTime,r=R;clearInterval(r.iv);r.bus.gain.setTargetAtTime(0,t,.5);setTimeout(()=>{r.nodes.forEach(s=>{try{s.stop()}catch(e){}});r.bus.disconnect()},3000);master.gain.setTargetAtTime(.8,t,.8);P.x=r.sv.x;P.z=r.sv.z;P.a=r.sv.a;R=null;listener();say(early?'You hop down from the sleigh and walk back into the warm cottage.':'The sleigh slows to a stop. You step down and walk back into the warm cottage.');draw()}
+function gl(d,f1,f2,dur,vol,type='sine'){const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(d);o.start(t);o.stop(t+dur+.05)}
+const lt=(ms,f)=>setTimeout(()=>{try{f()}catch(e){say('Sound problem: '+e.message)}},ms);
+function seq(d,notes,step,dur,vol,type){notes.forEach((f,i)=>{if(f)lt(i*step*1000,()=>tone(f,AC.currentTime,dur,vol,d,type))})}
+const ITEMS=[
+{n:'steaming mug of peppermint cocoa',d:'You take a sip. Melted marshmallows and cool peppermint warm you right up.',s:d=>{tone(2600,AC.currentTime,.3,.1,d);lt(500,()=>burst(d,.12,300,.3));lt(850,()=>burst(d,.1,500,.2));lt(1300,()=>gl(d,330,250,.7,.08,'triangle'))}},
+{n:'tin of warm sugar cookies',d:'You pop the lid and bite into a star-shaped cookie dusted with sparkling sugar.',s:d=>{tone(1800,AC.currentTime,.2,.12,d,'triangle');burst(d,.2,1500,.05);lt(600,()=>burst(d,.25,1200,.06));lt(760,()=>burst(d,.2,1800,.05));lt(900,()=>burst(d,.15,1500,.05))}},
+{n:'pitcher of spiced apple cider',d:'You pour a cup. Steam curls up, smelling of cinnamon and clove.',s:d=>{for(let i=0;i<7;i++)lt(i*130,()=>burst(d,.1,400,.15));lt(1000,()=>burst(d,.07,4000,.7))}},
+{n:'bag of roasted chestnuts',d:'The shells crack open with a papery rustle. Warm and nutty, and it smells like the fireplace.',s:d=>{for(let i=0;i<5;i++)lt(i*70,()=>burst(d,.1,2200,.06));lt(500,()=>{tone(300,AC.currentTime,.06,.12,d,'square');burst(d,.2,1000,.05)});lt(800,()=>burst(d,.2,1300,.06))}},
+{n:'musical snow globe',d:'You shake it and snow swirls around a tiny cabin while a wee wind-up melody plays.',s:d=>{for(let i=0;i<8;i++)lt(i*80,()=>tone(PENT[i%6]*2,AC.currentTime,1,.05,d));lt(900,()=>seq(d,[659.3,659.3,659.3,0,659.3,659.3,659.3,0,659.3,784,523.3,587.3,659.3],.28,.5,.07,'triangle'))}},
+{n:'miniature brass handbell',d:'You ring it. A crisp, bright chime echoes softly across the cottage.',s:d=>{rbell(1046.5,AC.currentTime,.3,3.5,d);lt(400,()=>rbell(1046.5,AC.currentTime,.25,3,d))}},
+{n:'wooden nutcracker soldier',d:'Clack-clack! He snaps his jaw, then stands guard beside the Christmas tree.',s:d=>{[0,130].forEach(m=>lt(m,()=>{tone(220,AC.currentTime,.05,.2,d,'square');burst(d,.25,2500,.04)}))}},
+{n:'pocket harmonica',d:'You play a cheerful little festive riff, and it echoes around the room.',s:d=>seq(d,[392,440,523.3,440,392,330,392,523.3],.22,.3,.05,'sawtooth')},
+{n:'wind-up toy train',d:'You wind the key. Click, click, click, and it chugs around the base of the tree. Choo-choo!',s:d=>{for(let i=0;i<8;i++)lt(i*50,()=>burst(d,.15,3000,.02));for(let i=0;i<8;i++)lt(500+i*170,()=>burst(d,.15,600,.08));lt(1900,()=>{tone(523,AC.currentTime,.5,.1,d,'triangle');tone(659,AC.currentTime,.5,.1,d,'triangle')})}},
+{n:'fluffy fleece blanket',d:'You wrap yourself up. You feel extra cozy and warm as the fireplace crackles nearby.',s:d=>{for(let i=0;i<4;i++)lt(i*140,()=>burst(d,.08,800,.15));tone(110,AC.currentTime,1.5,.08,d)}},
+{n:'pair of jingle-bell slippers',d:'You put them on. For the next little while, every step jingles softly.',s:d=>{JU=Date.now()+45000;for(let i=0;i<6;i++)lt(i*60,()=>tone(3000+Math.random()*2500,AC.currentTime,.3,.06,d))}},
+{n:'beeswax pine and cinnamon candle',d:'You strike a match. The flame whooshes up, and the room fills with evergreen and spice.',s:d=>{burst(d,.25,3000,.25);lt(300,()=>burst(d,.2,800,.5))}},
+{n:'handheld kaleidoscope',d:'You turn the tube, and glass beads tumble into swirling red, green and gold stars.',s:d=>{for(let i=0;i<12;i++)lt(i*90,()=>tone(2000+Math.random()*3000,AC.currentTime,.2,.05,d,'triangle'))}},
+{n:'mischievous elf-in-a-box',d:'You crank the handle. A tinny tune plays, then boing! Out pops a giggling elf.',s:d=>{seq(d,[523.3,587.3,659.3,523.3,587.3,659.3],.2,.25,.05,'triangle');lt(1400,()=>gl(d,150,500,.35,.15,'triangle'));lt(1800,()=>{for(let i=0;i<4;i++)lt(i*90,()=>gl(d,700+i*60,900+i*60,.08,.05,'square'))})}},
+{n:'magic weather crystal',d:()=>Math.random()<.5?'The crystal hums. Soft snow is falling outside the windows.':'The crystal hums. Faint sleigh bells jingle far away, and they are getting closer.',s:d=>{tone(440,AC.currentTime,1.6,.09,d);tone(660,AC.currentTime,1.6,.06,d)}},
+{n:'mini snowball launcher',d:'You squeeze it. Poof! A harmless puff of indoor snow lands with a soft crunch.',s:d=>{burst(d,.25,600,.25);lt(300,()=>burst(d,.15,1800,.08));lt(420,()=>burst(d,.12,1500,.08))}},
+{n:'storybook of winter tales',d:()=>['The pages turn to a tale of a little fox who followed the stars home. By morning, the snow had sung her a lullaby.','You read a wish: may your days be warm and your friends near. Happy holidays, cozy traveler.','A tiny owl delivers one last present to a snowy cottage. The chimney smiles, and so does the night.'][Math.random()*3|0],s:d=>burst(d,.2,3000,.12)}
+];
+const itxt=it=>typeof it.d==='function'?it.d():it.d;
+function openHourly(g){HO.push(g.h);if(!SH.includes(g.item))SH.push(g.item);saveH();layoutGifts();const it=ITEMS[g.item];ping(pTree,1318);lt(500,()=>it.s(pTree));say('You unwrap a '+it.n+'! '+itxt(it)+' It joins your keepsake shelf by the fireplace.')}
+function useShelf(){const k=si%SH.length,it=ITEMS[SH[k]];si++;try{it.s(pShelf)}catch(e){say('Sound problem: '+e.message);return}say('Keepsake '+(k+1)+' of '+SH.length+': '+it.n+'. '+itxt(it))}
 function setWin(i,open){const w=WS[i],t=AC.currentTime;w.f.frequency.setTargetAtTime(open?380+i*120:230,t,.3);w.lp.frequency.setTargetAtTime(open?5000:450,t,.3);w.g.gain.setTargetAtTime(open?.09:.03,t,.3);w.lg.gain.setTargetAtTime(open?.06:.012,t,.3);w.bl.frequency.setTargetAtTime(open?9000:1400,t,.3);w.bb.gain.setTargetAtTime(open?1:.5,t,.3)}
 function ping(p,f=880){const t=AC.currentTime;[0,.1,.2].forEach((o,i)=>tone(f*[1,1.25,1.5][i],t+o,1,.15,p))}
-function step(){const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(110,t);o.frequency.exponentialRampToValueAtTime(55,t+.08);g.gain.setValueAtTime(.18,t);g.gain.exponentialRampToValueAtTime(.001,t+.1);o.connect(g);g.connect(master);o.start(t);o.stop(t+.12)}
+function step(){if(Date.now()<JU)for(let j=0;j<3;j++)tone(3000+Math.random()*2500,AC.currentTime+j*.03,.25,.05,master);const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(110,t);o.frequency.exponentialRampToValueAtTime(55,t+.08);g.gain.setValueAtTime(.18,t);g.gain.exponentialRampToValueAtTime(.001,t+.1);o.connect(g);g.connect(master);o.start(t);o.stop(t+.12)}
 function bump(){const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.frequency.value=70;g.gain.setValueAtTime(.3,t);g.gain.exponentialRampToValueAtTime(.001,t+.2);o.connect(g);g.connect(master);o.start(t);o.stop(t+.25)}
 function listener(){const L=AC.listener,fx=Math.sin(P.a),fz=-Math.cos(P.a);
 if(!L.setOrientation&&L.positionX){L.positionX.value=P.x;L.positionY.value=0;L.positionZ.value=P.z;L.forwardX.value=fx;L.forwardY.value=0;L.forwardZ.value=fz;L.upX.value=0;L.upY.value=1;L.upZ.value=0}else{L.setPosition(P.x,0,P.z);L.setOrientation(fx,0,fz,0,1,0)}}
 
 // ---------- world ----------
-const all=()=>O.concat(gifts.map(g=>({id:'gift',name:'wrapped gift',x:g.x,z:g.z,g})));
+const SHELF={id:'shelf',name:'keepsake shelf',x:-1.8,z:-4.1,e:'🧸'};
+const all=()=>O.concat(SH.length?[SHELF]:[],gifts.map(g=>({id:'gift',name:g.h!==undefined?'special hourly gift':'wrapped gift',x:g.x,z:g.z,g})));
 const dist=o=>Math.hypot(o.x-P.x,o.z-P.z);
 function dirWord(o){let r=(Math.atan2(o.x-P.x,-(o.z-P.z))-P.a)*180/Math.PI;r=((r+540)%360)-180;const a=Math.abs(r);
 return a<20?'straight ahead':a>160?'directly behind you':a<70?'ahead and to your '+(r>0?'right':'left'):a<110?'to your '+(r>0?'right':'left'):'behind and to your '+(r>0?'right':'left')}
@@ -136,6 +166,8 @@ else if(o.id==='clock'){say('The wall clock ticks gently. '+timeText())}
 else if(o.id==='chair'){say('You sink into the armchair. A warm blanket, the fire crackling nearby. You feel cozy.')}
 else if(o.id==='win'){const i=o.w,p=[pW1,pW2][i];WO[i]=!WO[i];setWin(i,WO[i]);burst(p,.15,400,.25);say(WO[i]?'You open the '+o.name+'. Cold air rushes in and the wind grows louder.':'You close the '+o.name+'. The wind softens to a muffled hush.')}
 else if(o.id==='door'){startRide()}
+else if(o.id==='shelf'){useShelf()}
+else if(o.id==='gift'&&o.g.item!==undefined){openHourly(o.g)}
 else if(o.id==='gift'){const g=o.g;opened.push(g.day);saveO();layoutGifts();ping(pTree,1318);for(let i=0;i<8;i++)setTimeout(()=>burst(master,.08,3000,.04),i*70);say('You unwrap '+g.name+'! '+(gifts.length?gifts.length+' more to open.':'All gifts opened. A new one arrives tomorrow.'))}
 }
 // ---------- map ----------
@@ -146,8 +178,9 @@ all().forEach(o=>cx.fillText(o.id==='gift'?'🎁':o.e,X(o.x),Z(o.z)));
 cx.save();cx.translate(X(P.x),Z(P.z));cx.rotate(P.a);cx.fillStyle='#d32f2f';cx.beginPath();cx.moveTo(0,-13);cx.lineTo(9,10);cx.lineTo(-9,10);cx.closePath();cx.fill();cx.restore()}
 // ---------- input ----------
 const A={fwd:()=>move(.75),back:()=>move(-.75),stepL:()=>move(0,-.75),stepR:()=>move(0,.75),time:()=>say(timeText()),turnL:()=>turn(-30),turnR:()=>turn(30),act,find,where,gifts:listGifts,music:()=>{musicOn=!musicOn;say(musicOn?'Music on.':'Music off. Just the fire and the wind.')}};
+addEventListener('error',e=>say('Error: '+e.message+(e.lineno?' (line '+e.lineno+')':'')));
 document.querySelectorAll('[data-a]').forEach(b=>b.addEventListener('click',()=>A[b.dataset.a]()));
 addEventListener('keydown',e=>{if(!AC)return;const k=e.key.toLowerCase(),m={arrowup:'fwd',arrowdown:'back',arrowleft:'stepL',arrowright:'stepR',q:'turnL',e:'turnR',enter:'act',' ':'act',f:'find',m:'music',g:'gifts',t:'time'}[k];if(m){e.preventDefault();A[m]()}});
-$('#start').addEventListener('click',()=>{initAudio();AC.resume();layoutGifts();$('#start').hidden=true;$('#game').hidden=false;listener();draw();
+$('#start').addEventListener('click',()=>{initAudio();AC.resume();layoutGifts();$('#start').hidden=true;$('#game').hidden=false;setInterval(()=>{const b=gifts.length;layoutGifts();if(gifts.length>b&&!R){say('A new special gift has appeared under the tree!');ping(pTree,1760);draw()}},30000);listener();draw();
 const n=gifts.length;say('Welcome to your cottage. A fire crackles ahead of you, and the tree glows to the northeast. '+(n?n+' gift'+(n>1?'s are':' is')+' waiting under the tree.':'No new gifts today.'))});
 </script></body></html>
