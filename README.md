@@ -17,6 +17,8 @@ Wear headphones, then tap "Enter the cottage" to start the sound. It works with 
 - M: music on or off
 - On a phone, use the on-screen buttons
 
+(Note) If you can't move when you enter the cottage, using NVDA, you will have to switch into focus mode, otherwise the arrow keys won't work, Thanks Jen for reminding me about that. 
+
 ## What to do
 - Listen for the crackling fireplace, the tree and the music box.
 - A new gift appears under the tree each day. Listen for the twinkle.
